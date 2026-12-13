@@ -1,0 +1,36 @@
+name: Build Mage Studio v1.1
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'input/MageStudio-v1.1-Android-source.zip'
+      - '.github/workflows/build-mage-studio.yml'
+permissions:
+  contents: read
+  packages: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/professional-x/androidforge-build-env:latest
+    timeout-minutes: 20
+    env:
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Extract and validate source
+        run: |
+          unzip -t input/MageStudio-v1.1-Android-source.zip
+          unzip -q input/MageStudio-v1.1-Android-source.zip -d mage-build
+      - name: Compile debug APK
+        working-directory: mage-build/MageStudio
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MageStudio-v1.1-APK
+          path: mage-build/MageStudio/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
