@@ -1,0 +1,57 @@
+name: Build Mage Studio v1.3
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mage-studio-v13/**'
+      - '.github/workflows/build-mage-studio-v13.yml'
+permissions:
+  contents: read
+  packages: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test revoked image and video Blobs and data URLs
+        run: node mage-studio-v13/test-capture.mjs
+  build:
+    needs: regression
+    runs-on: ubuntu-latest
+    container: ghcr.io/professional-x/androidforge-build-env:latest
+    timeout-minutes: 20
+    env:
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply verified patches
+        run: |
+          unzip -t input/MageStudio-v1.1-Android-source.zip
+          unzip -q input/MageStudio-v1.1-Android-source.zip -d mage-build
+          python3 mage-studio-patches/apply-v12.py
+          python3 mage-studio-v13/apply-v13.py
+      - name: Compile debug APK
+        working-directory: mage-build/MageStudio
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Prepare deliverables
+        run: |
+          mkdir -p dist
+          cp mage-build/MageStudio/app/build/outputs/apk/debug/app-debug.apk dist/MageStudio-v1.3.apk
+          cd mage-build
+          zip -q -r ../dist/MageStudio-v1.3-Android-source.zip MageStudio -x '*/build/*' '*/.gradle/*' '*/local.properties'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MageStudio-v1.3-APK
+          path: dist/MageStudio-v1.3.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MageStudio-v1.3-source
+          path: dist/MageStudio-v1.3-Android-source.zip
+          if-no-files-found: error
